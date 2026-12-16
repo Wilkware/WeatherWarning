@@ -375,7 +375,9 @@ class WeatherWarning extends IPSModuleStrict
             $this->LogDebug(__FUNCTION__, 'Status 104: Type=' . $warnType . ', State=' . $warnState . ', County=' . $warnCounty . ', Community=' . $warnCommunity);
             $this->SetStatus(104);
             $this->SetTimerInterval('UpdateWeatherWarning', 0);
-            $this->UpdateVisualizationValue($this->GetFullUpdateMessage());
+            if (IPS_GetKernelRunlevel() == KR_READY) {
+                $this->UpdateVisualizationValue($this->GetFullUpdateMessage());
+            }
             return;
         }
 
@@ -472,7 +474,7 @@ class WeatherWarning extends IPSModuleStrict
             return;
         }
         // Remember the last successful result
-        $this->SetBuffer('Warnings', json_encode(['time' => $now, 'data' => $warnings]));
+        $this->SetBuffer('Warnings', json_encode(['area' => $this->GetWarningArea(), 'time' => $now, 'data' => $warnings]));
         if ($status == self::STATUS_FETCH_FAILED) {
             $this->LogMessage($this->Translate('Weather data could be loaded again.'), KL_MESSAGE);
             $this->SetStatus(102);
@@ -710,6 +712,18 @@ class WeatherWarning extends IPSModuleStrict
     }
 
     /**
+     * Returns the configured warning area.
+     *
+     * @return array{0:string,1:string} Warning type and warn cell ID
+     */
+    private function GetWarningArea(): array
+    {
+        $type = $this->ReadPropertyString('WarningType');
+        $cell = $this->ReadPropertyString(($type == 8) ? 'WarningCommunity' : 'WarningCounty');
+        return [$type, $cell];
+    }
+
+    /**
      * Requests the warnings of the configured warn cell from the DWD.
      *
      * @return array<mixed>|null List of warnings, null if the request failed or the response is invalid.
@@ -717,11 +731,7 @@ class WeatherWarning extends IPSModuleStrict
     private function FetchWarnings(): ?array
     {
         // Setup Warning
-        $warnType = $this->ReadPropertyString('WarningType');
-        $warnCellID = $this->ReadPropertyString('WarningCounty');
-        if ($warnType == 8) {
-            $warnCellID = $this->ReadPropertyString('WarningCommunity');
-        }
+        [$warnType, $warnCellID] = $this->GetWarningArea();
         // Request data
         $json = $this->RequestData($this->BuildURL($warnType, $warnCellID));
         if ($json === false) {
@@ -753,7 +763,7 @@ class WeatherWarning extends IPSModuleStrict
             $this->LogMessage($this->Translate('Weather data could not be loaded, the last known warnings are displayed.'), KL_WARNING);
             $this->SetStatus(self::STATUS_FETCH_FAILED);
         }
-        // Nothing cached yet (e.g. after a restart), keep level and text untouched
+        // Nothing cached yet (e.g. after a restart or a change of the warning area), keep level and text untouched
         $cache = $this->GetCachedWarnings($ts);
         if ($cache['time'] == 0) {
             $this->LogDebug(__FUNCTION__, 'No cached warnings available.');
@@ -781,6 +791,10 @@ class WeatherWarning extends IPSModuleStrict
     {
         $cache = json_decode($this->GetBuffer('Warnings'), true);
         if (!is_array($cache) || !isset($cache['time'], $cache['data']) || !is_array($cache['data'])) {
+            return ['time' => 0, 'data' => []];
+        }
+        // Warnings of another area must never be shown
+        if (($cache['area'] ?? null) !== $this->GetWarningArea()) {
             return ['time' => 0, 'data' => []];
         }
         $data = array_values(array_filter($cache['data'], fn ($value) => empty($value['END']) || (strtotime($value['END']) > $ts)));
@@ -831,7 +845,8 @@ class WeatherWarning extends IPSModuleStrict
             ];
         }
         $data['map'] = $this->ReadPropertyString('MapSelected');
-        $data['maps'] = $this->GetTileMaps($now);
+        // Time of the last fetch keeps the map URL stable between updates, so the browser can cache the image
+        $data['maps'] = $this->GetTileMaps(($cache['time'] > 0) ? $cache['time'] : $now);
         $data['pinColor'] = sprintf('#%06X', max(0, $this->ReadPropertyInteger('MapPinColor')));
         $data['buttons'] = [
             'legend' => $this->ReadPropertyString('TileLegendButton'),

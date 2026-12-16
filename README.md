@@ -79,10 +79,10 @@ Detailgrad              | Kreis- oder Gemeindeebene (Gemeinde dauert sehr lange 
 Hintergrund             | Auswahl des Hintergrundlayers oder transparent
 Bildbreite              | Breite in Pixel des zu generierenden Bildes (vordefiniert 500px und die Ration entsprechend in Richtung Höhe)
 Bildhöhe                | Höhe in Pixel des zu generierenden Bildes
-West                    | Westlicher Breitengrad (Begrenzung der Bildbox im Westen)
-Süd                     | Südlicher Längengrad (Begrenzung der Bildbox im Süden)
-Ost                     | Östlicher Breitengrad (Begrenzung der Bildbox im Osten)
-Nord                    | Nördlicher Längengrad (Begrenzung der Bildbox im Norden)
+West                    | Westlicher Längengrad (Begrenzung der Bildbox im Westen)
+Süd                     | Südlicher Breitengrad (Begrenzung der Bildbox im Süden)
+Ost                     | Östlicher Längengrad (Begrenzung der Bildbox im Osten)
+Nord                    | Nördlicher Breitengrad (Begrenzung der Bildbox im Norden)
 Markierung anzeigen?    | Schalter, ob Markierung des eigenen Standortes (Location Control) angezeigt werden soll.
 Farbe der Markierung    | Farbauswahl für Marker Pin, welcher als Platzhalter {{color}} in der CSS-Definition verwendet werden kann! Gilt auch für den Pin in der Kachel.
 Legende (Html)          | Html Vorlage für Legende-Tabelle
@@ -224,13 +224,13 @@ Nach einem Neustart von Symcon ist bis zum ersten erfolgreichen Abruf kein Stand
 __Beispiel__: `UWW_Update(12345);`
 
 ```php
-void UWW_WarningInfo(int $InstanzID):
+string UWW_WarningInfo(int $InstanzID):
 ```
 
-Gibt alle Unwetterwarnungen als multidimensionales assoziatives Array zurück.
-__HINWEIS:__ Sollten keine Warnungen vorliegen, wird ein leeres Array geliefert.
+Gibt alle Unwetterwarnungen als JSON-kodierten String zurück (Liste von Objekten, Auswertung mit `json_decode`).  
+__HINWEIS:__ Sollten keine Warnungen vorliegen oder der Abruf fehlschlagen, wird eine leere Liste (`[]`) geliefert.
 
-__Beispiel__: `UWW_WarningInfo(12345);`
+__Beispiel__: `$warnungen = json_decode(UWW_WarningInfo(12345), true);`
 
 > \[{  
 > "AREA": "Chiemsee",  
@@ -274,6 +274,9 @@ v4.0.20261124
 * _FIX_: Standortmarkierung auf der Karte bei fehlendem Standort oder ungültigem Kartenausschnitt
 * _FIX_: Farbe der Standortmarkierung wurde bei Farben mit führenden Nullen falsch gesetzt
 * _FIX_: Fehlgeschlagener Abruf wurde als "Keine Warnungen vorhanden" angezeigt
+* _FIX_: Nach Wechsel des Warngebietes wurden bei fehlgeschlagenem Abruf die Warnungen des vorherigen Gebietes angezeigt
+* _FIX_: Unwetterkarte der Kachel wird zwischen zwei Aktualisierungen nicht mehr unnötig neu geladen
+* _FIX_: Kachel wird erst nach dem vollständigen Start von Symcon aktualisiert
 * _FIX_: Ungültiger Ton bei Push-Nachrichten an das WebFront
 * _FIX_: Fehlende Übersetzungen im Formular korrigiert, nicht mehr benötigte Übersetzungen entfernt
 * _FIX_: Dokumentation überarbeitet
